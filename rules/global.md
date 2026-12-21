@@ -1,4 +1,4 @@
-# 全局协作规范(测试)
+# 全局协作规范
 
 > ⚠️ 本文件的唯一数据源是公开 Git 仓库 `ai-config`（GitHub：`linwm-dev/ai-config`，本机路径 `E:\开发目录\ai-config\rules\global.md`），Claude、Codex 与 Trae 的入口文件都是它的独立副本，由脚本手动同步；请只改仓库里的文件，不要在入口处分别维护；详见下方「全局配置仓库」。
 
@@ -9,10 +9,10 @@
 
 - 全局规则与自建 skills 统一由 Git 公开仓库 `ai-config`（GitHub：`linwm-dev/ai-config`）管理（本机路径 `E:\开发目录\ai-config`），用于多设备同步；仓库说明见其 `README.md`。
 - 入口关系：全局规则 `rules/global.md` 复制为 `~/.claude/CLAUDE.md`、`~/.codex/AGENTS.md`、`~/.trae-cn/user_rules/collaboration.md`；`skills/<名>/` 复制为 `~/.claude/skills/<名>`、`~/.codex/skills/<名>`、`~/.trae-cn/skills/<名>`。入口都是独立副本（不是链接），仓库内的文件才是唯一数据源，入口里的内容会在下次同步时被仓库内容覆盖。
-- 修改全局规则或自建 skill 时，只改仓库内的文件，不要直接改入口副本；改完后由用户双击仓库根目录的 `install.bat`（先 `git pull --ff-only` 再同步）更新到各工具，已打开的工具会话需要新开才会读到新内容；命令行等价于 `scripts\sync.ps1 -Apply -Pull`。
-- 仓库没有自动同步：修改规则或 skill、`git pull` 之后，都要手动同步；不确定是否已同步时运行 `check.bat`（等价于 `scripts\sync.ps1 -Check`，只读，逐个入口对比并给出已同步/未同步，不一致时退出码为 1）。
-- 同步脚本会先复制到临时位置并读回校验，再把旧入口备份到 `%USERPROFILE%\.ai-config-backup\<时间戳>\` 后替换，替换后再次读回校验，失败自动回滚；日志保存在 `%USERPROFILE%\.ai-config-logs\`。出现失败时先看日志，不要手工覆盖入口，并向用户说明。
-- 新设备先 `git clone` 本仓库，再运行 `check.bat` 看现状、`install.bat` 安装；脚本不创建链接，不需要管理员权限或开发者模式。
+- 修改全局规则或自建 skill 时，只改仓库内的文件，不要直接改入口副本；改完后由用户双击仓库根目录的安装入口（Windows：`install.bat`，macOS：`install.command`；先 `git pull --ff-only` 再同步）更新到各工具，已打开的工具会话需要新开才会读到新内容；命令行等价于 `node scripts/sync.mjs --apply --pull`。
+- 仓库没有自动同步：修改规则或 skill、`git pull` 之后，都要手动同步；不确定是否已同步时运行检查入口（Windows：`check.bat`，macOS：`check.command`，等价于 `node scripts/sync.mjs --check`，只读，逐个入口按内容哈希对比并给出已同步/未同步，不一致时退出码为 1）。
+- 同步引擎是 `scripts/sync.mjs`（只依赖 Node.js 18+，Windows 与 macOS 通用）：它先复制到临时位置并读回校验，再把旧入口备份到 `~/.ai-config-backup/<时间戳>/` 后替换，替换后再次读回校验，失败自动回滚；日志保存在 `~/.ai-config-logs/`。出现失败时先看日志，不要手工覆盖入口，并向用户说明。修改引擎后用 `node --test scripts/sync.test.mjs` 跑自动化测试。
+- 新设备先安装 Node.js 与 Git，`git clone` 本仓库，再运行检查入口看现状、安装入口安装；脚本不创建链接，不需要管理员权限或开发者模式。macOS 上 Trae 的实际目录需以本机为准，引擎会自动跳过不存在的目录。
 - 仓库是**公开**的，任何内容都会被外界看到：不得写入密钥、令牌、凭据、个人信息（邮箱、手机号、真实姓名）、公司或项目内部信息；新增或修改内容前先自查。提交使用 GitHub 提供的 noreply 邮箱，不用真实邮箱。改动后的提交与推送遵循下方「代码提交」，未经用户要求不主动提交或推送。
 
 ## 硬链接保护

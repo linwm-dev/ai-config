@@ -1,75 +1,95 @@
 # ai-config
 
-跨设备同步的 AI 工具全局配置：**全局规则**（Claude / Codex / Trae 共用）与**自建 skills**。
+跨设备、跨系统（**Windows / macOS**）同步的 AI 工具全局配置：**全局规则**（Claude / Codex / Trae 共用）与**自建 skills**。
 
 > 本仓库是 **GitHub 公开仓库**（`linwm-dev/ai-config`），里面的所有内容都会被外界看到：不要放凭据、个人信息或公司/项目内部信息，提交时使用 GitHub 的 noreply 邮箱。
-> 规则会直接影响 AI 的行为，推送前请确认改动内容，并保护好有写权限的 GitHub 账号。
+> 规则会直接影响 AI 的行为，推送前请确认改动内容（包括测试时临时改动的内容），并保护好有写权限的 GitHub 账号。
 
 ## 怎么用（双击即可，无需参数）
 
-| 想做什么 | 双击 | 说明 |
-| --- | --- | --- |
-| 检查是否已同步 | `check.bat` | 只读，逐个入口对比并显示「已同步 / 未同步」，不改任何文件 |
-| 安装 / 更新 | `install.bat` | 先 `git pull --ff-only` 拉取最新内容，再把不一致的入口更新为仓库内容 |
+| 想做什么 | Windows 双击 | macOS 双击 | 说明 |
+| --- | --- | --- | --- |
+| 检查是否已同步 | `check.bat` | `check.command` | 只读，逐个入口显示「已同步 / 未同步」，不改任何文件，也不联网 |
+| 安装 / 更新 | `install.bat` | `install.command` | 先 `git pull --ff-only` 拉取最新内容，再把不一致的入口更新为仓库内容 |
 
-- **改规则或 skill**：只改仓库里的文件 → 双击 `install.bat` → 新开工具会话（已打开的会话不会实时更新）。
-- **不确定有没有同步**：双击 `check.bat`。**没有自动同步**，忘了运行就是没同步。
+- **改规则或 skill**：只改仓库里的文件 → 双击安装入口 → 新开工具会话（已打开的会话不会实时更新）。
+- **不确定有没有同步**：双击检查入口。**没有自动同步**，忘了运行就是没同步。
 - **不要直接改各工具的入口文件**：它们只是副本，下次安装会被仓库内容覆盖（旧内容会先备份）。
-- 新设备：先 `git clone https://github.com/linwm-dev/ai-config.git E:\开发目录\ai-config`，再双击 `check.bat` 看现状，确认后双击 `install.bat`。
+- 窗口末尾显示 `[DONE]` / `[OK]` 表示成功，`[FAILED]` / `[OUT OF SYNC]` / `[ERROR]` 时往上看日志。
+
+## 新设备初始化
+
+前提：已安装 **Git** 和 **Node.js 18 及以上**（脚本只用 Node 自带模块，不需要 `npm install`）。
+
+```
+git clone https://github.com/linwm-dev/ai-config.git
+```
+
+克隆到哪里都行（Windows 上建议 `E:\开发目录\ai-config`）。然后先双击检查入口看现状，确认后双击安装入口。
+
+### macOS 额外说明
+
+- `.command` 文件在仓库里已设为可执行，`git clone` 后直接双击即可。如果是从网页下载 zip 解压的，需要先执行 `chmod +x install.command check.command`，并在「系统设置 → 隐私与安全性」里允许运行。
+- 从 Finder 双击启动的终端，`PATH` 里可能没有 Homebrew / nvm / volta 装的 `node`，脚本已自动补上常见位置；仍提示找不到 Node.js 时，请确认 `which node` 有输出。
+- macOS 上 Trae 的目录可能与 Windows 不同。引擎会同时尝试 `~/.trae-cn` 和 `~/.trae`，**目录不存在就自动跳过**，不会报错也不会创建。如果检查结果里没有 Trae，请确认 Trae 的用户目录，需要时在 `scripts/sync.mjs` 顶部的 `TOOLS` 表里补上。
 
 ## 工作方式
 
 **仓库是唯一数据源，各工具的入口放的是它的独立副本**（不是链接，也不是引用）。
 
-## 目录结构
-
 ```
 ai-config/
-├── install.bat            # 双击：拉取最新并安装/更新
-├── check.bat              # 双击：只读检查是否已同步
+├── install.bat / install.command   # 双击：拉取最新并安装/更新（Windows / macOS）
+├── check.bat   / check.command     # 双击：只读检查是否已同步（Windows / macOS）
 ├── rules/
-│   └── global.md          # 全局规则正文（单一数据源）
+│   └── global.md                   # 全局规则正文（单一数据源）
 ├── skills/
 │   ├── daily-work-log/
 │   ├── react-feature-workflow/
-│   └── vue3-sfc-standard/ # 含校验脚本与测试，行尾必须保持 LF（见 .gitattributes）
+│   └── vue3-sfc-standard/          # 含校验脚本与测试，行尾必须保持 LF（见 .gitattributes）
 └── scripts/
-    └── sync.ps1           # 同步引擎，install.bat / check.bat 只是对它的封装
+    ├── sync.mjs                    # 同步引擎（Node.js，Windows / macOS 通用）
+    └── sync.test.mjs               # 引擎的自动化测试
 ```
-
-> `.ps1` 文件在 Windows 上双击默认不会运行（会用记事本打开），所以用 `.bat` 做双击入口。
-
-## 入口对应关系
 
 | 内容 | Claude | Codex | Trae |
 | --- | --- | --- | --- |
-| 全局规则 `rules/global.md` | `~/.claude/CLAUDE.md` | `~/.codex/AGENTS.md` | `~/.trae-cn/user_rules/collaboration.md` |
-| 每个 skill `skills/<名>/` | `~/.claude/skills/<名>` | `~/.codex/skills/<名>` | `~/.trae-cn/skills/<名>` |
+| 全局规则 `rules/global.md` | `~/.claude/CLAUDE.md` | `~/.codex/AGENTS.md` | `~/.trae-cn/user_rules/collaboration.md`（或 `~/.trae/...`） |
+| 每个 skill `skills/<名>/` | `~/.claude/skills/<名>` | `~/.codex/skills/<名>` | `~/.trae-cn/skills/<名>`（或 `~/.trae/...`） |
 
-只处理本仓库里列出的 skill，不碰入口目录里的其他 skill（如 Codex 的 `.system`、`playwright`）；某台设备没装的工具会自动跳过。新增 skill：把目录放进 `skills/`，再双击 `install.bat`。
+只处理本仓库里列出的 skill，不碰入口目录里的其他 skill（如 Codex 的 `.system`、`playwright`）；某台设备没装的工具会自动跳过。新增 skill：把目录放进 `skills/`，再双击安装入口。
+
+## 怎么判断「已同步」
+
+- **文件**（规则）：对入口和仓库里的文件各算 SHA256，相同才算一致。
+- **目录**（skill）：列出目录下每一项的「相对路径 + 类型 + 文件哈希」，排序后整体哈希，相同才算一致。多一个文件、少一个文件、空目录差异、改一个字节都会被发现；不看修改时间和文件大小。
+- 入口是符号链接、联接或硬链接时，即使内容一致也算未同步（因为不是独立副本），安装时会换成真实副本。
+- **只替换不一致的入口**，已同步的入口不会被触碰。
+- 比较的是**本地仓库的当前内容**，不是 GitHub 上的最新版；仓库里有未提交的改动时，按这些改动的内容算。文件权限、可执行位不参与比较。
 
 ## 安装时脚本做了什么
 
-1. 把新内容先复制到入口同目录下的临时位置，读回校验与仓库逐文件一致后，才去动旧入口。
-2. 旧入口整体移到 `%USERPROFILE%\.ai-config-backup\<时间戳>\`，不会直接删除；旧入口若是符号链接或联接，只摘除链接本身。
-3. 换上新内容后再读回一次，与仓库比对；不一致则自动回滚到旧入口。
-4. 全程写日志：窗口里显示的同时保存到 `%USERPROFILE%\.ai-config-logs\`（保留最近 30 份）；任一入口失败时窗口显示 `[FAILED]`，退出码为 1。
+1. 把新内容先复制到入口同目录下的临时位置，读回校验与仓库逐字节一致后，才去动旧入口。
+2. 旧入口整体移到 `~/.ai-config-backup/<时间戳>/`，不会直接删除；旧入口若是链接，只摘除链接本身。
+3. 换上新内容后再读回一次，与仓库比对；不一致则自动回滚到旧入口（旧入口是链接时会重建链接）。
+4. 全程写日志：窗口里显示的同时保存到 `~/.ai-config-logs/`（保留最近 30 份）；任一入口失败时退出码为 1。
 5. `git pull` 失败（离线、有冲突等）时只警告，继续使用本地仓库内容安装，窗口里会有黄色提示，注意看一眼。
 
-## 命令行用法（可选）
+## 命令行用法与测试（可选）
 
-双击只是对下面命令的封装，需要时也可以在终端里运行：
-
-```powershell
-.\scripts\sync.ps1 -Check          # 只读检查，全部一致退出码为 0，有不一致为 1
-.\scripts\sync.ps1 -Apply          # 安装（不拉取）
-.\scripts\sync.ps1 -Apply -Pull    # 先 git pull --ff-only 再安装（等同 install.bat）
 ```
+node scripts/sync.mjs --check          # 只读检查：全部一致退出码 0，有不一致 1，参数错误 2
+node scripts/sync.mjs --apply          # 安装（不拉取）
+node scripts/sync.mjs --apply --pull   # 先 git pull --ff-only 再安装（等同安装入口）
+node --test scripts/sync.test.mjs      # 运行引擎的自动化测试（22 项，用临时目录，不碰真实配置）
+```
+
+测试覆盖：空环境、重复安装不触碰已同步入口、规则/skill 变化只替换对应入口、多文件/少文件/改一个字节、联接/符号链接/硬链接入口、故障注入后的自动回滚、未安装的工具被跳过、其他 skill 不被触碰、`--pull` 失败只警告、日志与退出码等。在新设备（尤其是 macOS）上跑一遍可以确认环境没问题。
 
 ## 注意事项
 
 - `skills/*/agents/openai.yaml` 是 Codex 用的元数据，Claude 会忽略，保留即可。
 - 本仓库**不同步** Claude 的 `memory/`、`settings*.json`、`.credentials.json` 等：它们含本机路径或凭据。
-- 脚本需要 Windows PowerShell 5.1 及以上和 Git，不需要管理员权限，也不需要开发者模式（不创建链接）。
-- `check.bat` 只对比本地仓库与各入口，不联网，不会告诉你远程是否有更新；`install.bat` 才会拉取。
+- 脚本不创建链接，不需要管理员权限或 Windows 开发者模式。
 - `rules/global.md` 的「全局配置仓库」一节说明了入口与修改规则；「硬链接保护」一节仅适用于各项目里仍在使用的硬链接文件。
+- `rules/global.md` 里有一些 Windows 写法（`fsutil`、PowerShell、`E:\开发目录`），在 macOS 上读到时按等价命令理解即可，不影响同步。
