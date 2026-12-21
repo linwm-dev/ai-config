@@ -1,0 +1,4 @@
+interface:
+  display_name: "加班申请生成"
+  short_description: "依据 18 点后的 Git 提交生成一项加班事由与计划"
+  default_prompt: "使用 $overtime-request 按「项目集合」工作区所有分支今天 18 点后的提交生成加班申请内容。"

@@ -45,6 +45,7 @@ ai-config/
 │   └── global.md                   # 全局规则正文（单一数据源）
 ├── skills/
 │   ├── daily-work-log/
+│   ├── overtime-request/
 │   ├── react-feature-workflow/
 │   └── vue3-sfc-standard/          # 含校验脚本与测试，行尾必须保持 LF（见 .gitattributes）
 └── scripts/
