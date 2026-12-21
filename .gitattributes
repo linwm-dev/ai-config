@@ -2,3 +2,5 @@
 # 避免 Windows 上 autocrlf 把行尾改成 CRLF 导致校验失败。
 * text=auto eol=lf
 *.ps1 text eol=lf
+# Windows 批处理文件使用 CRLF，避免 cmd 在 LF 换行下偶发解析异常。
+*.bat text eol=crlf
