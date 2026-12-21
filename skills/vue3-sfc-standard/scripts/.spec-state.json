@@ -1,0 +1,17 @@
+{
+  "version": "V2.1.2",
+  "checksum": "b3206b1886314036ecdca3e6f3a1cb4c13c460e46dcb86cca3af17745cba5206",
+  "sections": {
+    "00-general.md": "6f1e0fb35885b8168aff91219059b3a8c4bbd3f9665d87f1c688c8c9d7b7084c",
+    "01-structure-naming.md": "a1232799e4e545cc61138d4cc4ab74ee8a8c8df4d9d52a55a5031a3b098021f7",
+    "02-script-composable.md": "948e097c7856c157482bfc930f0abbfa7cfdbc7a916a1619f119cf632f4263d7",
+    "03-component-contract.md": "939f659d72ef5c565ea76bfa65ccfcb98e6a9760151b0585d6aac25add9a4a44",
+    "04-reactivity-watch.md": "93e79e056c9444e7121e814c647e82deef2e7dee7baa6be574e5b949e7aef0c1",
+    "05-template.md": "d5903fbc5cd857f4df583cb4ed9de77f98234525715a75c5012312eda18462bb",
+    "06-style-scss.md": "9cf98517557822266b8fa86187ac287f84a0d9d6c632eab1227befe39c588026",
+    "07-typescript.md": "e4fa2eae8d09e91f7d5e0116b1a7393af97399ce9b8c62b8fe485d878ae3bf27",
+    "08-quality.md": "0ddb847e2a5d8dfc554c844ae87f6b3f7bfb3965853b2e1cc6cfa5302cd01a3f",
+    "09-code-templates.md": "a4c43b5f357dd6ea772584af0847eefb49572e3ed355686918d82bb1e46891ee",
+    "10-checklist-sources.md": "bc282787d56ca58f953b2ddf4638fcbe9761b548133c192f77ba6879a706880d"
+  }
+}

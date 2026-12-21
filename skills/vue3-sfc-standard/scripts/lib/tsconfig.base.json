@@ -1,0 +1,19 @@
+// ⚠️ 本文件是 skill 自检脚本的内部实现，不是规范内容；不得复制到用户项目，也不得声称“规范要求这样配置”。
+//
+// 仅供 run-tests / validate-spec 调用 vue-tsc 时使用：
+// - strict：对应 R-TS-004 禁止隐式 any；
+// - verbatimModuleSyntax：对应 R-SCRIPT-002 / R-CONTRACT-002 纯类型使用 import type（TS1484）。
+{
+  "compilerOptions": {
+    "target": "ESNext",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "jsx": "preserve",
+    "strict": true,
+    "verbatimModuleSyntax": true,
+    "isolatedModules": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "lib": ["ESNext", "DOM", "DOM.Iterable"]
+  }
+}

@@ -1,0 +1,4 @@
+# 统一使用 LF：skills 内的校验脚本（如 vue3-sfc-standard 的 .spec-state.json 校验和）依赖文件字节内容，
+# 避免 Windows 上 autocrlf 把行尾改成 CRLF 导致校验失败。
+* text=auto eol=lf
+*.ps1 text eol=lf

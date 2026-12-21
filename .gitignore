@@ -1,0 +1,14 @@
+# 依赖与缓存
+node_modules/
+
+# 本地备份与临时文件
+.ai-config-backup/
+*.bak
+*.tmp
+
+# 绝不入库：凭据与本机私有配置
+.credentials.json
+auth.json
+*.local.json
+.env
+.env.*
