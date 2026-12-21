@@ -23,7 +23,7 @@ ai-config/
 
 | 内容 | Claude | Codex | Trae |
 | --- | --- | --- | --- |
-| 全局规则 `rules/global.md` | `~/.claude/CLAUDE.md` | `~/.codex/AGENTS.md` | `~/.trae-cn/user_rules/collaboration.md` |
+| 全局规则 `rules/global.md` | `~/.claude/CLAUDE.md`（指引文件，`@` 导入仓库规则） | `~/.codex/AGENTS.md`（符号链接） | `~/.trae-cn/user_rules/collaboration.md`（符号链接） |
 | 每个 skill `skills/<名>/` | `~/.claude/skills/<名>` | `~/.codex/skills/<名>` | `~/.trae-cn/skills/<名>` |
 
 规则文件用**符号链接**、skill 目录用**目录联接（junction）**指向本仓库，因此编辑和 `git pull` 都只改仓库里这一份。
@@ -34,8 +34,10 @@ ai-config/
 git clone https://github.com/linwm-dev/ai-config.git E:\开发目录\ai-config
 cd E:\开发目录\ai-config
 .\scripts\install.ps1            # 先预览
-.\scripts\install.ps1 -Apply     # 确认后执行
+.\scripts\install.ps1 -Apply -StubTools Claude   # 确认后执行：Claude 用指引文件，Codex/Trae 用链接
 ```
+
+Claude 的入口是脚本生成的本机指引文件：用 `@` 导入仓库里的 `rules/global.md`，本机文件读不到时，再让模型改读本机路径、最后读 GitHub 地址并提醒你。该文件内含本机路径，不进仓库，每台设备各自生成。
 
 - 需要能创建符号链接：Windows 开启「开发者模式」，或用管理员权限运行。
 - 入口位置已有旧文件时，脚本会先整体移到 `%USERPROFILE%\.ai-config-backup\<时间戳>\`，不会直接删除。

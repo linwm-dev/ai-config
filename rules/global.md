@@ -1,6 +1,6 @@
 # 全局协作规范
 
-> ⚠️ 本文件的唯一数据源是公开 Git 仓库 `ai-config`（GitHub：`linwm-dev/ai-config`，本机路径 `E:\开发目录\ai-config\rules\global.md`），Claude、Codex 与 Trae 的入口都是指向它的符号链接，修改会同时影响各方，请勿在入口处分别维护；详见下方「全局配置仓库」。
+> ⚠️ 本文件的唯一数据源是公开 Git 仓库 `ai-config`（GitHub：`linwm-dev/ai-config`，本机路径 `E:\开发目录\ai-config\rules\global.md`），Claude 通过本机指引文件 `@` 导入它，Codex 与 Trae 的入口是指向它的符号链接，修改会同时影响各方，请勿在入口处分别维护；详见下方「全局配置仓库」。
 
 > 在不违反系统、安全及平台约束的前提下，规则冲突时优先级为：
 > **用户当前指令 > 项目内更具体的规范 > 本规范默认值。**
@@ -8,10 +8,10 @@
 ## 全局配置仓库（重点）
 
 - 全局规则与自建 skills 统一由 Git 公开仓库 `ai-config`（GitHub：`linwm-dev/ai-config`）管理（本机路径 `E:\开发目录\ai-config`），用于多设备同步；仓库说明见其 `README.md`。
-- 入口关系：全局规则 `rules/global.md` 经符号链接提供给 `~/.claude/CLAUDE.md`、`~/.codex/AGENTS.md`、`~/.trae-cn/user_rules/collaboration.md`；`skills/<名>/` 经目录联接（junction）提供给 `~/.claude/skills`、`~/.codex/skills`、`~/.trae-cn/skills`。入口只是链接，仓库内的文件才是真实数据。
+- 入口关系：全局规则 `rules/global.md` 经符号链接提供给 `~/.codex/AGENTS.md`、`~/.trae-cn/user_rules/collaboration.md`；`~/.claude/CLAUDE.md` 是 `install.ps1 -StubTools Claude` 生成的本机指引文件（`@` 导入仓库规则，读不到时回退到仓库路径和 GitHub 地址），不要在其中写规则内容；`skills/<名>/` 经目录联接（junction）提供给 `~/.claude/skills`、`~/.codex/skills`、`~/.trae-cn/skills`。入口只是链接，仓库内的文件才是真实数据。
 - 修改全局规则或自建 skill 时，直接编辑仓库内的真实文件；不要用会“删除后重建”的方式处理入口路径（如 `rm` / `mv` 覆盖入口、`New-Item -Force`），否则会把链接替换成独立副本，导致各工具内容不一致。
 - 与硬链接不同，符号链接和目录联接按路径指向仓库文件，`git pull`、`git checkout` 等操作不会使其失效；但这些操作会改写仓库里的文件，仍须遵守下方「Git 与工作区安全」。
-- 修改后用 `Get-Item <入口> | Select LinkType, Target` 确认入口仍是指向仓库的链接；发现某入口已变成普通文件时，先比对其与仓库文件的差异并保留有效内容，再运行 `E:\开发目录\ai-config\scripts\install.ps1 -Apply` 重建（旧文件会自动备份），并向用户说明。
+- 修改后用 `Get-Item <入口> | Select LinkType, Target` 确认入口仍是指向仓库的链接；发现某入口已变成普通文件时，先比对其与仓库文件的差异并保留有效内容，再运行 `E:\开发目录\ai-config\scripts\install.ps1 -Apply -StubTools Claude` 重建（务必带 `-StubTools Claude`，否则 Claude 入口会被改回符号链接；旧文件会自动备份），并向用户说明。
 - 新增或迁移到新设备时运行同一脚本（先不带 `-Apply` 预览）；需要创建符号链接，须开启 Windows「开发者模式」或使用管理员权限。
 - 仓库是**公开**的，任何内容都会被外界看到：不得写入密钥、令牌、凭据、个人信息（邮箱、手机号、真实姓名）、公司或项目内部信息；新增或修改内容前先自查。提交使用 GitHub 提供的 noreply 邮箱，不用真实邮箱。改动后的提交与推送遵循下方「代码提交」，未经用户要求不主动提交或推送。
 
