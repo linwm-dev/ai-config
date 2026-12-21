@@ -1,4 +1,4 @@
-# ai-config
+# AI全局规则文档和skills
 
 跨设备、跨系统（**Windows / macOS**）同步的 AI 工具全局配置：**全局规则**（Claude / Codex / Trae 共用）与**自建 skills**。
 
