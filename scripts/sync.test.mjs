@@ -296,6 +296,49 @@ scenario('不属于本仓库的其他 skill 不被触碰', (f) => {
   assert.equal(fs.readFileSync(path.join(f.home, '.codex/skills/playwright/SKILL.md'), 'utf8'), '别人的 skill\n');
 });
 
+scenario('重复的 skill（~/.agents/skills 同名）：只警告，不改动，不影响退出码', (f) => {
+  write(f.home, '.agents/skills/alpha/SKILL.md', 'alpha 旧版\n');
+  write(f.home, '.agents/skills/other/SKILL.md', '别人的 skill\n');
+  const apply = f.run(['--apply']);
+  assert.equal(apply.status, 0);
+  assert.match(apply.out, /重复（.*\[Codex\] skill .*alpha/);
+  const check = f.run(['--check']);
+  assert.equal(check.status, 0);
+  assert.match(check.out, /发现 1 处重复或残留的 skill/);
+  assert.equal(fs.readFileSync(path.join(f.home, '.agents/skills/alpha/SKILL.md'), 'utf8'), 'alpha 旧版\n');
+});
+
+scenario('重复检查：没装 Codex 时不检查 ~/.agents/skills', (f) => {
+  fs.rmSync(path.join(f.home, '.codex'), { recursive: true });
+  write(f.home, '.agents/skills/alpha/SKILL.md', 'alpha 旧版\n');
+  assert.doesNotMatch(f.run(['--check']).out, /重复或残留/);
+});
+
+scenario('残留的 skill（仓库已删除或改名）：只警告，不改动；重新加回后不再警告', (f) => {
+  const git = (...args) => {
+    const result = spawnSync('git', ['-C', f.repo, '-c', 'user.name=test', '-c', 'user.email=test@example.com', '-c', 'commit.gpgsign=false', ...args], { encoding: 'utf8' });
+    assert.equal(result.status, 0, result.stderr);
+  };
+  git('init', '-q');
+  git('add', '-A');
+  git('commit', '-q', '-m', 'v1');
+  f.run(['--apply']);
+  assert.doesNotMatch(f.run(['--check']).out, /重复或残留/);
+
+  fs.renameSync(path.join(f.repo, 'skills/beta'), path.join(f.repo, 'skills/gamma'));
+  git('add', '-A');
+  git('commit', '-q', '-m', '改名');
+  const apply = f.run(['--apply']);
+  assert.equal(apply.status, 0);
+  assert.match(apply.out, /残留（.*\[Claude\] skill .*beta/);
+  assert.match(apply.out, /发现 3 处重复或残留的 skill/);
+  assert.ok(f.skillEntries.filter((entry) => entry.endsWith('beta')).every((entry) => fs.existsSync(entry)));
+
+  write(f.repo, 'skills/beta/SKILL.md', 'beta v2\n');
+  assert.equal(f.run(['--apply']).status, 0);
+  assert.doesNotMatch(f.run(['--check']).out, /重复或残留/);
+});
+
 scenario('--pull：目录不是 git 仓库时只警告，继续安装', (f) => {
   const result = f.run(['--apply', '--pull']);
   assert.equal(result.status, 0);

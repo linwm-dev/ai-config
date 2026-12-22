@@ -27,6 +27,8 @@
  *   4. 全程写日志（终端 + 日志文件），任一入口失败时退出码为 1。
  *
  * 只处理仓库 skills/ 下列出的 skill，不触碰入口目录里的其他 skill；某个工具没装（目录不存在）时自动跳过。
+ * 另外会提示「重复」（工具还会从别的目录加载同名 skill）和「残留」（仓库已删除或改名的 skill 仍留在入口目录），
+ * 只警告、不改动，也不影响退出码。
  */
 import fs from 'node:fs';
 import os from 'node:os';
@@ -98,11 +100,13 @@ const TEST_FAULT = process.env.AI_CONFIG_TEST_FAULT || '';
 // 各工具的入口位置（相对用户主目录）。
 //  - rule：全局规则文件的路径片段；其所在目录不存在时视为没装该工具并跳过。
 //  - skills：skills 根目录；不存在时同样跳过。
+//  - extraSkills：该工具还会加载、但本引擎不写入的 skills 根目录（相对用户主目录），仅用于检查重复与残留。
+//    Codex 会同时加载 ~/.agents/skills 与 ~/.codex/skills，同名 skill 不合并，可能用到旧版。
 // Trae 有国内版（.trae-cn）与国际版（.trae）两种目录，存在哪个就同步哪个；
 // macOS 上的实际目录请以本机为准，不存在的目录会被自动跳过，不会报错。
 const TOOLS = [
   { name: 'Claude', root: '.claude', rule: ['CLAUDE.md'], skills: ['skills'] },
-  { name: 'Codex', root: '.codex', rule: ['AGENTS.md'], skills: ['skills'] },
+  { name: 'Codex', root: '.codex', rule: ['AGENTS.md'], skills: ['skills'], extraSkills: [['.agents', 'skills']] },
   { name: 'Trae', root: '.trae-cn', rule: ['user_rules', 'collaboration.md'], skills: ['skills'] },
   { name: 'Trae', root: '.trae', rule: ['user_rules', 'collaboration.md'], skills: ['skills'] },
 ];
@@ -348,13 +352,52 @@ function logRepoVersion() {
 // ---------------------------------------------------------------------------
 // 组装入口清单
 // ---------------------------------------------------------------------------
-function buildSpecs(ruleSource, skillsSource) {
-  const specs = [];
-  const skillNames = fs
+function listSkillNames(skillsSource) {
+  return fs
     .readdirSync(skillsSource, { withFileTypes: true })
     .filter((entry) => entry.isDirectory() && !entry.name.startsWith('.'))
     .map((entry) => entry.name)
     .sort();
+}
+
+/**
+ * 仓库曾经有、现在已删除或改名的 skill 名称，从 Git 历史推断，不需要额外的状态文件。
+ * 没有 Git、不是仓库或浅克隆缺少历史时得不到结果，只会少报残留，不影响同步。
+ */
+function listRemovedSkillNames(skillNames) {
+  const result = git('-c', 'core.quotePath=false', 'log', '--no-renames', '--diff-filter=D', '--name-only', '--format=', '--', 'skills/*/SKILL.md');
+  if (!result.ok) return [];
+  const removed = result.output.split(/\r?\n/).map((line) => /^skills\/([^/]+)\/SKILL\.md$/.exec(line)?.[1]);
+  return [...new Set(removed)].filter((name) => name && !skillNames.includes(name)).sort();
+}
+
+/** 查找重复与残留的 skill，只记录警告、不改动任何文件；返回发现的数量。 */
+function warnStraySkills(skillNames) {
+  const removedNames = listRemovedSkillNames(skillNames);
+  let count = 0;
+  const warnIfExists = (tool, root, name, reason) => {
+    const target = path.join(root, name);
+    if (!lstatOrNull(target)) return;
+    count++;
+    log(`${reason}  [${tool.name}] skill ${target}`, 'WARN');
+  };
+
+  for (const tool of TOOLS) {
+    const toolRoot = path.join(HOME, tool.root);
+    if (!lstatOrNull(toolRoot)) continue;
+    const extraRoots = (tool.extraSkills ?? []).map((segments) => path.join(HOME, ...segments));
+    for (const root of extraRoots) {
+      for (const name of skillNames) warnIfExists(tool, root, name, '重复（与同步入口同名，可能被误用）');
+    }
+    for (const root of [path.join(toolRoot, ...tool.skills), ...extraRoots]) {
+      for (const name of removedNames) warnIfExists(tool, root, name, '残留（仓库中已删除或改名）');
+    }
+  }
+  return count;
+}
+
+function buildSpecs(ruleSource, skillsSource, skillNames) {
+  const specs = [];
 
   for (const tool of TOOLS) {
     const toolRoot = path.join(HOME, tool.root);
@@ -413,7 +456,8 @@ function main() {
   if (APPLY && options.pull) pullLatest();
   logRepoVersion();
 
-  const specs = buildSpecs(ruleSource, skillsSource);
+  const skillNames = listSkillNames(skillsSource);
+  const specs = buildSpecs(ruleSource, skillsSource, skillNames);
   const counts = { upToDate: 0, updated: 0, needUpdate: 0, failed: 0 };
 
   for (const spec of specs) {
@@ -443,6 +487,8 @@ function main() {
   } else {
     log(`汇总：共 ${specs.length} 个入口，已同步 ${counts.upToDate}，未同步 ${counts.needUpdate}`);
   }
+  const strayCount = warnStraySkills(skillNames);
+  if (strayCount > 0) log(`发现 ${strayCount} 处重复或残留的 skill（见上方）。脚本不会自动处理，请确认后手动移走。`, 'WARN');
   if (lstatOrNull(BACKUP_ROOT)) log(`旧入口备份目录：${BACKUP_ROOT}（确认无误后可自行删除）`);
   log(`日志文件：${LOG_FILE}`);
   pruneLogs();

@@ -33,5 +33,5 @@
 
 - 新增 skill：把目录放进 `skills/<名>/`（含 `SKILL.md`，Codex 用的元数据放 `agents/openai.yaml`），在 `README.md` 的目录树里补上，再按上面的流程提交并同步。
 - 行尾以 `.gitattributes` 为准：脚本、skill、文档统一 LF，`.bat` 为 CRLF；不要让编辑器改写行尾。
-- `scripts/sync.mjs` 只依赖 Node.js 18+ 自带模块，不引入第三方依赖；修改引擎后同步更新 `README.md` 与 `rules/global.md` 里对应的说明。
+- `scripts/sync.mjs` 只依赖 Node.js 18+ 自带模块，不引入第三方依赖；修改引擎后同步更新 `README.md` 里对应的说明。
 - 修改本文件时原地写入，保持 `AGENTS.md` 与 `CLAUDE.md` 的硬链接不断开，改完用 `fsutil hardlink list` 核对两个入口都在。
