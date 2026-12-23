@@ -4,7 +4,7 @@
 
 ## 仓库说明
 
-- ai-config：Claude、Codex、Trae 的全局规则（`rules/global.md`）与自建 skills（`skills/<名>/`）的**唯一数据源**；各工具的入口放的是它的独立副本，由 `scripts/sync.mjs` 同步。使用方式、同步原理与目录结构见 `README.md`。
+- ai-config：Claude、Codex、Trae、Antigravity 的全局规则（`rules/global.md`）与自建 skills（`skills/<名>/`）的**唯一数据源**；各工具的入口放的是它的独立副本，由 `scripts/sync.mjs` 同步。使用方式、同步原理与目录结构见 `README.md`。
 - **这是公开仓库**，任何内容都会被外界看到：不得写入密钥、令牌、凭据、个人信息（邮箱、手机号、真实姓名）、公司或项目内部信息（内部地址、域名、项目名、产品名）。skill 里的示例一律用 `xxx系统` 这类中性占位；需要内部地址的，放在本机用户主目录的私有配置文件里，不进仓库。提交前必须自查差异内容。
 - 修改全局规则或 skill 时只改仓库里的文件，不要直接改各工具的入口副本，它们会在下次同步时被覆盖。
 

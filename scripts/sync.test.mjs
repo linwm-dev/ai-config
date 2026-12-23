@@ -3,7 +3,7 @@
  *
  * 运行：node --test scripts/
  * 所有测试都在临时目录里用「假的用户主目录 + 假的仓库」进行（通过 AI_CONFIG_HOME 与 --repo 指定），
- * 不会读写你真实的 ~/.claude、~/.codex、~/.trae-cn。Windows 与 macOS 上都可以运行，可用来验证新设备上的环境。
+ * 不会读写你真实的工具配置。Windows 与 macOS 上都可以运行，可用来验证新设备上的环境。
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -270,6 +270,68 @@ scenario('故障注入回滚：旧入口是链接时会重建链接', (f) => {
   assert.equal(fs.lstatSync(entry).isSymbolicLink(), true);
 });
 
+scenario('只有 Gemini 配置时不接管规则，也不检查 Antigravity 的重复 skill', (f) => {
+  write(f.home, '.gemini/AGENTS.md', '已有规则');
+  write(f.home, '.gemini/config/skills/alpha/SKILL.md', '已有技能');
+  write(f.home, '.gemini/skills/alpha/SKILL.md', '另一份技能');
+  const apply = f.run(['--apply']);
+  assert.equal(apply.status, 0);
+  assert.match(apply.out, /共 9 个入口/);
+  assert.doesNotMatch(apply.out, /重复.*Antigravity/);
+  assert.equal(fs.readFileSync(path.join(f.home, '.gemini/AGENTS.md'), 'utf8'), '已有规则');
+  assert.equal(fs.readFileSync(path.join(f.home, '.gemini/config/skills/alpha/SKILL.md'), 'utf8'), '已有技能');
+});
+
+scenario('Antigravity 首次安装：检查不建目录，安装补齐规则和嵌套技能，再次安装不改动', (f) => {
+  const root = path.join(f.home, '.gemini');
+  fs.mkdirSync(path.join(root, 'antigravity'), { recursive: true });
+  const rule = path.join(root, 'AGENTS.md');
+  const skills = path.join(root, 'config/skills');
+  const check = f.run(['--check']);
+  assert.equal(check.status, 1);
+  assert.match(check.out, /共 12 个入口，已同步 0，未同步 12/);
+  assert.ok(!fs.existsSync(rule) && !fs.existsSync(path.join(root, 'config')));
+
+  assert.equal(f.run(['--apply']).status, 0);
+  assert.equal(fs.readFileSync(rule, 'utf8'), '规则 v1\n');
+  assert.equal(fs.readFileSync(path.join(skills, 'alpha/sub/x.txt'), 'utf8'), 'x\n');
+  assert.equal(fs.readFileSync(path.join(skills, 'beta/SKILL.md'), 'utf8'), 'beta v1\n');
+  assert.equal(f.run(['--check']).status, 0);
+  assert.match(f.run(['--apply']).out, /原本已同步 12，本次更新 0，失败 0/);
+});
+
+scenario('Antigravity CLI：备份旧规则，只警告其他目录的同名技能，保留无关文件', (f) => {
+  const root = path.join(f.home, '.gemini');
+  write(root, 'AGENTS.md', '旧全局规则');
+  write(root, 'GEMINI.md', '独立规则');
+  write(root, 'config/skills/other/SKILL.md', '无关技能');
+  const duplicates = ['.agents/skills', '.gemini/antigravity-cli/skills', '.gemini/skills'];
+  for (const dir of duplicates) write(f.home, dir + '/alpha/SKILL.md', '其他版本');
+  const apply = f.run(['--apply']);
+  assert.equal(apply.status, 0);
+  assert.equal(apply.out.match(/重复（.*\[Codex \/ Antigravity\]/g)?.length, 1);
+  assert.equal(apply.out.match(/重复（.*\[Antigravity\]/g)?.length, 2);
+  assert.match(apply.out, /发现 3 处重复或残留的 skill/);
+  assert.ok(readBackups(f).some((b) => b.content === '旧全局规则'));
+  assert.equal(fs.readFileSync(path.join(root, 'GEMINI.md'), 'utf8'), '独立规则');
+  assert.equal(fs.readFileSync(path.join(root, 'config/skills/other/SKILL.md'), 'utf8'), '无关技能');
+  for (const dir of duplicates) {
+    assert.equal(fs.readFileSync(path.join(f.home, dir, 'alpha/SKILL.md'), 'utf8'), '其他版本');
+  }
+});
+
+scenario('Antigravity 更新失败时恢复原规则和技能，旧版 IDE 技能只警告', (f) => {
+  write(f.home, '.gemini/antigravity/skills/alpha/SKILL.md', '旧版技能');
+  write(f.home, '.gemini/AGENTS.md', '原规则');
+  write(f.home, '.gemini/config/skills/alpha/SKILL.md', '原技能');
+  const result = f.run(['--apply'], { AI_CONFIG_TEST_FAULT: 'after-replace' });
+  assert.equal(result.status, 1);
+  assert.match(result.out, /重复.*\[Antigravity\]/);
+  assert.equal(fs.readFileSync(path.join(f.home, '.gemini/AGENTS.md'), 'utf8'), '原规则');
+  assert.equal(fs.readFileSync(path.join(f.home, '.gemini/config/skills/alpha/SKILL.md'), 'utf8'), '原技能');
+  assert.equal(fs.readFileSync(path.join(f.home, '.gemini/antigravity/skills/alpha/SKILL.md'), 'utf8'), '旧版技能');
+});
+
 scenario('没装的工具会被跳过，不报错', (f) => {
   fs.rmSync(path.join(f.home, '.trae-cn'), { recursive: true });
   const result = f.run(['--apply']);
@@ -308,13 +370,36 @@ scenario('重复的 skill（~/.agents/skills 同名）：只警告，不改动�
   assert.equal(fs.readFileSync(path.join(f.home, '.agents/skills/alpha/SKILL.md'), 'utf8'), 'alpha 旧版\n');
 });
 
-scenario('重复检查：没装 Codex 时不检查 ~/.agents/skills', (f) => {
+scenario('共享目录的同名 skill 只警告一次，其他路径的同名项单独计数', (f) => {
+  const shared = path.join(f.home, '.agents/skills/alpha');
+  const legacy = path.join(f.home, '.gemini/antigravity/skills/alpha');
+  fs.mkdirSync(path.join(f.home, '.gemini/antigravity'), { recursive: true });
+  write(shared, 'SKILL.md', '共享版本');
+  const apply = f.run(['--apply']);
+  assert.equal(apply.status, 0);
+  const warnings = (out) => out.split(/\r?\n/).filter((line) => line.includes('重复（'));
+  const sharedLines = warnings(apply.out);
+  assert.equal(sharedLines.length, 1);
+  assert.ok(sharedLines[0].endsWith('[Codex / Antigravity] skill ' + shared));
+  assert.match(apply.out, /发现 1 处重复或残留的 skill/);
+
+  write(legacy, 'SKILL.md', '旧版');
+  const check = f.run(['--check']);
+  assert.equal(check.status, 0);
+  const lines = warnings(check.out);
+  assert.equal(lines.length, 2);
+  assert.ok(lines.some((line) => line.endsWith('[Codex / Antigravity] skill ' + shared)));
+  assert.ok(lines.some((line) => line.endsWith('[Antigravity] skill ' + legacy)));
+  assert.match(check.out, /发现 2 处重复或残留的 skill/);
+});
+
+scenario('重复检查：Codex 和 Antigravity 都没装时不检查 ~/.agents/skills', (f) => {
   fs.rmSync(path.join(f.home, '.codex'), { recursive: true });
   write(f.home, '.agents/skills/alpha/SKILL.md', 'alpha 旧版\n');
   assert.doesNotMatch(f.run(['--check']).out, /重复或残留/);
 });
 
-scenario('残留的 skill（仓库已删除或改名）：只警告，不改动；重新加回后不再警告', (f) => {
+scenario('残留的 skill 按路径合并且不改动，重新加回后仅提示共享目录的重复项', (f) => {
   const git = (...args) => {
     const result = spawnSync('git', ['-C', f.repo, '-c', 'user.name=test', '-c', 'user.email=test@example.com', '-c', 'commit.gpgsign=false', ...args], { encoding: 'utf8' });
     assert.equal(result.status, 0, result.stderr);
@@ -334,9 +419,25 @@ scenario('残留的 skill（仓库已删除或改名）：只警告，不改动�
   assert.match(apply.out, /发现 3 处重复或残留的 skill/);
   assert.ok(f.skillEntries.filter((entry) => entry.endsWith('beta')).every((entry) => fs.existsSync(entry)));
 
+  // 三个独立入口加一份共享残留。Antigravity 在改名后才启用，没有自己的 beta 副本。
+  fs.mkdirSync(path.join(f.home, '.gemini/antigravity'), { recursive: true });
+  const shared = path.join(f.home, '.agents/skills/beta');
+  write(shared, 'SKILL.md', '共享旧版');
+  const withShared = f.run(['--apply']);
+  assert.equal(withShared.status, 0);
+  const lines = withShared.out.split(/\r?\n/).filter((line) => line.includes('残留（'));
+  assert.equal(lines.length, 4);
+  assert.ok(lines.some((line) => line.endsWith('[Codex / Antigravity] skill ' + shared)));
+  assert.match(withShared.out, /发现 4 处重复或残留的 skill/);
+  assert.equal(fs.readFileSync(path.join(shared, 'SKILL.md'), 'utf8'), '共享旧版');
+
   write(f.repo, 'skills/beta/SKILL.md', 'beta v2\n');
   assert.equal(f.run(['--apply']).status, 0);
-  assert.doesNotMatch(f.run(['--check']).out, /重复或残留/);
+  const restored = f.run(['--check']);
+  assert.equal(restored.status, 0);
+  assert.doesNotMatch(restored.out, /残留（/);
+  assert.match(restored.out, /重复（.*\[Codex \/ Antigravity\] skill .*beta/);
+  assert.match(restored.out, /发现 1 处重复或残留的 skill/);
 });
 
 scenario('--pull：目录不是 git 仓库时只警告，继续安装', (f) => {

@@ -1,6 +1,6 @@
 # AI全局规则文档和skills
 
-跨设备、跨系统（**Windows / macOS**）同步的 AI 工具全局配置：**全局规则**（Claude / Codex / Trae 共用）与**自建 skills**。
+跨设备、跨系统（**Windows / macOS**）同步的 AI 工具全局配置：**全局规则**（Claude / Codex / Trae / Antigravity 共用）与**自建 skills**。
 
 > 本仓库是 **GitHub 公开仓库**（`linwm-dev/ai-config`），里面的所有内容都会被外界看到：不要放凭据、个人信息或公司/项目内部信息，提交时使用 GitHub 的 noreply 邮箱。
 > 规则会直接影响 AI 的行为，推送前请确认改动内容（包括测试时临时改动的内容），并保护好有写权限的 GitHub 账号。
@@ -54,12 +54,20 @@ ai-config/
     └── sync.test.mjs               # 引擎的自动化测试
 ```
 
-| 内容 | Claude | Codex | Trae |
-| --- | --- | --- | --- |
-| 全局规则 `rules/global.md` | `~/.claude/CLAUDE.md` | `~/.codex/AGENTS.md` | `~/.trae-cn/user_rules/collaboration.md`（或 `~/.trae/...`） |
-| 每个 skill `skills/<名>/` | `~/.claude/skills/<名>` | `~/.codex/skills/<名>` | `~/.trae-cn/skills/<名>`（或 `~/.trae/...`） |
+| 工具 | 全局规则 `rules/global.md` | 每个 skill `skills/<名>/` |
+| --- | --- | --- |
+| Claude | `~/.claude/CLAUDE.md` | `~/.claude/skills/<名>` |
+| Codex | `~/.codex/AGENTS.md` | `~/.codex/skills/<名>` |
+| Trae | `~/.trae-cn/user_rules/collaboration.md` | `~/.trae-cn/skills/<名>`（国际版两列均用 `~/.trae/`） |
+| Antigravity | `~/.gemini/AGENTS.md` | `~/.gemini/config/skills/<名>` |
 
 只处理本仓库里列出的 skill，不碰入口目录里的其他 skill（如 Codex 的 `.system`、`playwright`）；某台设备没装的工具会自动跳过。新增 skill：把目录放进 `skills/`，再双击安装入口。
+
+### Antigravity 首次使用
+
+- 先启动一次 Antigravity。脚本检测到 `~/.gemini/antigravity/` 或 `~/.gemini/antigravity-cli/` 才处理这一行，只有 `~/.gemini/` 时跳过。检查只报告缺失，安装时会创建缺少的 `config/skills/`。
+- `~/.gemini/` 可能与其他工具共用。安装会备份并替换已有的 `~/.gemini/AGENTS.md` 和同名 skill，其他读取该文件的工具也会受影响。已有自定义规则请先核对。`GEMINI.md` 不会被修改，避免在两个文件里重复配置相同规则。
+- 安装后新开会话，在 Customizations 中核对全局规则和技能。文件同步只验证副本一致，实际加载取决于客户端和上下文预算。详见官方 [Rules](https://antigravity.google/docs/rules/) 和 [Agent skills](https://antigravity.google/docs/skills/)。
 
 ## 怎么判断「已同步」
 
@@ -68,7 +76,8 @@ ai-config/
 - 入口是符号链接、联接或硬链接时，即使内容一致也算未同步（因为不是独立副本），安装时会换成真实副本。
 - **只替换不一致的入口**，已同步的入口不会被触碰。
 - **重复与残留的 skill 会给出警告**，但不改动文件，也不影响退出码，需要确认后手动移走：
-  - 重复：Codex 还会加载 `~/.agents/skills`，那里有同名 skill 时两份会同时生效，可能用到旧版。
+  - 按 skill 目录路径计数。同一路径只提示一次，合并显示涉及的工具（如 `[Codex / Antigravity]`）。不同目录的同名 skill 分别计数。
+  - 重复：Codex 和 Antigravity 都会检查 `~/.agents/skills/` 中的同名项。Antigravity 还检查旧版 IDE 的 `~/.gemini/antigravity/skills/` 和 CLI 的 `~/.gemini/antigravity-cli/skills/`、`~/.gemini/skills/`。这些额外目录只读，各客户端的加载范围和优先级可能不同。
   - 残留：仓库里已删除或改名的 skill（从 Git 历史推断）仍留在各工具的入口目录里。
 - 比较的是**本地仓库的当前内容**，不是 GitHub 上的最新版；仓库里有未提交的改动时，按这些改动的内容算。文件权限、可执行位不参与比较。
 
@@ -86,7 +95,7 @@ ai-config/
 node scripts/sync.mjs --check          # 只读检查：全部一致退出码 0，有不一致 1，参数错误 2
 node scripts/sync.mjs --apply          # 安装（不拉取）
 node scripts/sync.mjs --apply --pull   # 先 git pull --ff-only 再安装（等同安装入口）
-node --test scripts/sync.test.mjs      # 运行引擎的自动化测试（25 项，用临时目录，不碰真实配置）
+node --test scripts/sync.test.mjs      # 运行引擎的自动化测试（用临时目录，不碰真实配置）
 ```
 
 测试覆盖：空环境、重复安装不触碰已同步入口、规则/skill 变化只替换对应入口、多文件/少文件/改一个字节、联接/符号链接/硬链接入口、故障注入后的自动回滚、未安装的工具被跳过、其他 skill 不被触碰、重复与残留 skill 的警告、`--pull` 失败只警告、日志与退出码等。在新设备（尤其是 macOS）上跑一遍可以确认环境没问题。

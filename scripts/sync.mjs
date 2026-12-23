@@ -2,7 +2,7 @@
 /**
  * 同步引擎（Windows / macOS / Linux 通用，仅依赖 Node.js 内置模块，无需安装依赖）。
  *
- * 作用：把仓库中的全局规则与 skills 复制到本机各 AI 工具（Claude / Codex / Trae）的入口位置，
+ * 作用：把仓库中的全局规则与 skills 复制到本机各 AI 工具（Claude / Codex / Trae / Antigravity）的入口位置，
  * 或只读检查这些入口是否已与仓库一致。入口放的是仓库内容的「独立副本」（不是链接，也不是引用）。
  *
  * 日常不要直接运行本脚本，双击仓库根目录的入口即可：
@@ -99,7 +99,8 @@ const TEST_FAULT = process.env.AI_CONFIG_TEST_FAULT || '';
 
 // 各工具的入口位置（相对用户主目录）。
 //  - rule：全局规则文件的路径片段；其所在目录不存在时视为没装该工具并跳过。
-//  - skills：skills 根目录；不存在时同样跳过。
+//  - skills：skills 根目录；不存在时默认跳过，createSkills 为 true 时由安装流程创建。
+//  - markers：共用根目录时，至少有一个工具专属目录才视为已安装。
 //  - extraSkills：该工具还会加载、但本引擎不写入的 skills 根目录（相对用户主目录），仅用于检查重复与残留。
 //    Codex 会同时加载 ~/.agents/skills 与 ~/.codex/skills，同名 skill 不合并，可能用到旧版。
 // Trae 有国内版（.trae-cn）与国际版（.trae）两种目录，存在哪个就同步哪个；
@@ -109,7 +110,18 @@ const TOOLS = [
   { name: 'Codex', root: '.codex', rule: ['AGENTS.md'], skills: ['skills'], extraSkills: [['.agents', 'skills']] },
   { name: 'Trae', root: '.trae-cn', rule: ['user_rules', 'collaboration.md'], skills: ['skills'] },
   { name: 'Trae', root: '.trae', rule: ['user_rules', 'collaboration.md'], skills: ['skills'] },
+  {
+    name: 'Antigravity', root: '.gemini', markers: ['antigravity', 'antigravity-cli'],
+    rule: ['AGENTS.md'], skills: ['config', 'skills'], createSkills: true,
+    extraSkills: [['.agents', 'skills'], ['.gemini', 'antigravity', 'skills'],
+      ['.gemini', 'antigravity-cli', 'skills'], ['.gemini', 'skills']],
+  },
 ];
+
+function isInstalled(tool, root) {
+  if (!tool.markers) return Boolean(lstatOrNull(root));
+  return tool.markers.some((name) => lstatOrNull(path.join(root, name))?.isDirectory());
+}
 
 // ---------------------------------------------------------------------------
 // 日志：同时输出到终端和日志文件
@@ -261,6 +273,7 @@ function updateEntry(spec) {
 
   try {
     // 1. 复制到临时位置并读回校验，通过后才动旧入口
+    if (spec.isDir) fs.mkdirSync(parent, { recursive: true });
     copyToStaging(spec.source, staging, spec.isDir);
     if (contentId(staging, spec.isDir) !== spec.sourceId) throw new Error('临时副本与仓库内容不一致');
     log(`  临时副本已就绪并校验一致：${staging}`);
@@ -371,29 +384,35 @@ function listRemovedSkillNames(skillNames) {
   return [...new Set(removed)].filter((name) => name && !skillNames.includes(name)).sort();
 }
 
-/** 查找重复与残留的 skill，只记录警告、不改动任何文件；返回发现的数量。 */
+/** 同一 skill 路径可能被多个工具加载。按路径合并警告，不改动文件，返回独立路径数。 */
 function warnStraySkills(skillNames) {
   const removedNames = listRemovedSkillNames(skillNames);
-  let count = 0;
-  const warnIfExists = (tool, root, name, reason) => {
+  const warnings = new Map();
+  const collectIfExists = (tool, root, name, reason) => {
     const target = path.join(root, name);
-    if (!lstatOrNull(target)) return;
-    count++;
-    log(`${reason}  [${tool.name}] skill ${target}`, 'WARN');
+    const existing = warnings.get(target);
+    if (existing) {
+      existing.tools.add(tool.name);
+    } else if (lstatOrNull(target)) {
+      warnings.set(target, { reason, tools: new Set([tool.name]) });
+    }
   };
 
   for (const tool of TOOLS) {
     const toolRoot = path.join(HOME, tool.root);
-    if (!lstatOrNull(toolRoot)) continue;
+    if (!isInstalled(tool, toolRoot)) continue;
     const extraRoots = (tool.extraSkills ?? []).map((segments) => path.join(HOME, ...segments));
     for (const root of extraRoots) {
-      for (const name of skillNames) warnIfExists(tool, root, name, '重复（与同步入口同名，可能被误用）');
+      for (const name of skillNames) collectIfExists(tool, root, name, '重复（与同步入口同名，可能被误用）');
     }
     for (const root of [path.join(toolRoot, ...tool.skills), ...extraRoots]) {
-      for (const name of removedNames) warnIfExists(tool, root, name, '残留（仓库中已删除或改名）');
+      for (const name of removedNames) collectIfExists(tool, root, name, '残留（仓库中已删除或改名）');
     }
   }
-  return count;
+  for (const [target, { reason, tools }] of warnings) {
+    log(`${reason}  [${[...tools].join(' / ')}] skill ${target}`, 'WARN');
+  }
+  return warnings.size;
 }
 
 function buildSpecs(ruleSource, skillsSource, skillNames) {
@@ -407,7 +426,7 @@ function buildSpecs(ruleSource, skillsSource, skillNames) {
     // 备份子目录按「工具目录名」区分，避免国内版/国际版 Trae 的同名文件互相覆盖
     const backupKey = tool.root.replace(/^\./, '');
 
-    if (!lstatOrNull(toolRoot)) {
+    if (!isInstalled(tool, toolRoot)) {
       // 国内/国际版 Trae 等候选目录不存在是常态，只记录不提示
       log(`跳过（未安装 ${label}）：${toolRoot}`, 'SKIP');
       continue;
@@ -417,7 +436,7 @@ function buildSpecs(ruleSource, skillsSource, skillNames) {
     } else {
       log(`跳过规则入口（目录不存在）：${ruleEntry}`, 'SKIP');
     }
-    if (lstatOrNull(skillsRoot)) {
+    if (tool.createSkills || lstatOrNull(skillsRoot)) {
       for (const name of skillNames) {
         specs.push({ tool: tool.name, backupKey, kind: 'skill', entry: path.join(skillsRoot, name), source: path.join(skillsSource, name), isDir: true });
       }
@@ -494,7 +513,7 @@ function main() {
   pruneLogs();
 
   if (specs.length === 0) {
-    log('结论：没有找到任何已安装的工具入口（Claude / Codex / Trae 的目录都不存在），未做任何事。', 'WARN');
+    log('结论：没有找到任何已安装的工具入口，未做任何事。', 'WARN');
     return EXIT_OK;
   }
   if (APPLY) {
