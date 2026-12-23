@@ -25,7 +25,7 @@
 git clone https://github.com/linwm-dev/ai-config.git
 ```
 
-克隆到哪里都行（Windows 上建议 `E:\开发目录\ai-config`）。然后先双击检查入口看现状，确认后双击安装入口。
+克隆到哪里都行（Windows 上建议 `E:\开发目录\开源项目\ai-config`）。然后先双击检查入口看现状，确认后双击安装入口。
 
 ### macOS 额外说明
 
@@ -39,13 +39,14 @@ git clone https://github.com/linwm-dev/ai-config.git
 
 ```
 ai-config/
-├── CLAUDE.md / AGENTS.md           # 本仓库自己的协作规范（两者内容相同，本机为硬链接），不分发到各工具
+├── AGENTS.md                       # 仓库自身的协作规范，不分发到各工具
 ├── install.bat / install.command   # 双击：拉取最新并安装/更新（Windows / macOS）
 ├── check.bat   / check.command     # 双击：只读检查是否已同步（Windows / macOS）
 ├── rules/
 │   └── global.md                   # 全局规则正文（单一数据源）
 ├── skills/
 │   ├── daily-work-log/
+│   ├── frontend-structure-and-ui-standards/  # 按需读取前端规范
 │   ├── overtime-request/
 │   ├── react-feature-workflow/
 │   └── vue3-sfc-standard/          # 含校验脚本与测试，行尾必须保持 LF（见 .gitattributes）
@@ -105,5 +106,7 @@ node --test scripts/sync.test.mjs      # 运行引擎的自动化测试（用临
 - `skills/*/agents/openai.yaml` 是 Codex 用的元数据，Claude 会忽略，保留即可。
 - 本仓库**不同步** Claude 的 `memory/`、`settings*.json`、`.credentials.json` 等：它们含本机路径或凭据。
 - 脚本不创建链接，不需要管理员权限或 Windows 开发者模式。
-- `rules/global.md` 的「全局配置仓库」一节说明了入口与修改规则；「硬链接保护」一节仅适用于各项目里仍在使用的硬链接文件。
-- `rules/global.md` 里有一些 Windows 写法（`fsutil`、PowerShell、`E:\开发目录`），在 macOS 上读到时按等价命令理解即可，不影响同步。
+- 各仓库只维护 `AGENTS.md`。上级目录启动及嵌套项目可能需要主动读取，不依赖工具自动展开链接。内部索引和关键词仅保留在私有目录。
+- 日报和加班申请默认读取 `E:\开发目录\公司项目.code-workspace` 的本地 Git 根目录。调整范围时修改工作区，非 Git 文档目录会跳过。
+- 目录与交互规范通过 `frontend-structure-and-ui-standards` 按章节读取，Vue 组件规范继续使用 `vue3-sfc-standard`。
+- 本机路径是 Windows 示例。其他设备按实际目录执行，规范脚本可通过 `STANDARDS_HOME` 指定两个公共包的父目录。

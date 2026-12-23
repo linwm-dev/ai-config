@@ -1,0 +1,4 @@
+interface:
+  display_name: "前端目录结构与界面交互规范"
+  short_description: "按任务读取前端目录结构、命名、表单、加载反馈、表格操作和弹窗规范"
+  default_prompt: "使用 $frontend-structure-and-ui-standards 读取与这次改动相关的目录结构或界面交互规范，再开始实现。"
