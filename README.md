@@ -52,7 +52,8 @@ ai-config/
 │   └── vue3-sfc-standard/          # 含校验脚本与测试，行尾必须保持 LF（见 .gitattributes）
 └── scripts/
     ├── sync.mjs                    # 同步引擎（Node.js，Windows / macOS 通用）
-    └── sync.test.mjs               # 引擎的自动化测试
+    ├── sync.test.mjs               # 引擎的自动化测试
+    └── read-scripts.test.mjs       # 规范读取脚本的自动化测试
 ```
 
 | 工具 | 全局规则 `rules/global.md` | 每个 skill `skills/<名>/` |
@@ -108,5 +109,7 @@ node --test scripts/sync.test.mjs      # 运行引擎的自动化测试（用临
 - 脚本不创建链接，不需要管理员权限或 Windows 开发者模式。
 - 各仓库只维护 `AGENTS.md`。上级目录启动及嵌套项目可能需要主动读取，不依赖工具自动展开链接。内部索引和关键词仅保留在私有目录。
 - 日报和加班申请默认读取 `E:\开发目录\公司项目.code-workspace` 的本地 Git 根目录。调整范围时修改工作区，非 Git 文档目录会跳过。
-- 目录与交互规范通过 `frontend-structure-and-ui-standards` 按章节读取，Vue 组件规范继续使用 `vue3-sfc-standard`。
+- 目录与交互规范通过 `frontend-structure-and-ui-standards` 按章节读取，Vue 组件规范使用 `vue3-sfc-standard`。
+- 是否必须遵守这些前端规范，由各项目的 `AGENTS.md` 写明，全局规则不写技术栈专属要求。新建 Vue 项目时，在它的 `AGENTS.md` 里写上要加载的 skill。
+- 两个前端 skill 的 `scripts/paginate.mjs` 内容必须一致。修改读取脚本后运行 `node --test scripts/read-scripts.test.mjs`。
 - 本机路径是 Windows 示例。其他设备按实际目录执行，规范脚本可通过 `STANDARDS_HOME` 指定两个公共包的父目录。

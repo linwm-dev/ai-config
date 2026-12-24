@@ -1,11 +1,13 @@
 #!/usr/bin/env node
 // 读取公共规范的主分支快照（origin/main），不读工作区，因此不受未提交修改和当前分支影响。
 // origin/main 是上次 fetch 时的状态，不等于最新版本，也不是正式发布版。
-// 用法：read-standard.mjs <规范> [编号或标题关键字...] [--list] [--fetch]
-// 退出码：0 已读取；2 参数错误；3 未读取到（此时不得声称已遵守）
+// 用法：read-standard.mjs <规范> [编号或标题关键字...] [--part=N] [--list] [--fetch]
+// 内容较长时分段输出，按结尾提示继续读，直到出现 [读取完毕]。
+// 退出码：0 已输出；2 参数错误；3 未读取到（此时不得声称已遵守）
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+import { parsePart, printPart } from './paginate.mjs';
 
 const HOME = process.env.STANDARDS_HOME ?? 'E:/开发目录/公司项目/公共包项目';
 const DOCS = {
@@ -13,12 +15,12 @@ const DOCS = {
   structure: ['vue-devkit', 'docs/standards/Vue3项目目录结构与命名规范.md'],
   sfc: ['vue-devkit', 'docs/standards/Vue3单文件组件规范.md'],
 };
-const MAX = 24000; // 低于常见工具的单次输出上限，避免只看到开头却以为读完
 
 const args = process.argv.slice(2);
 const flags = new Set(args.filter((a) => a.startsWith('--')));
 const [name, ...keys] = args.filter((a) => !a.startsWith('--'));
-if (!Object.hasOwn(DOCS, name) || [...flags].some((f) => !['--fetch', '--list'].includes(f))) { console.error(`可用规范：${Object.keys(DOCS).join('、')}`); process.exit(2); }
+const part = parsePart(flags);
+if (!Object.hasOwn(DOCS, name) || part === null || [...flags].some((f) => !['--fetch', '--list'].includes(f) && !f.startsWith('--part='))) { console.error(`可用规范：${Object.keys(DOCS).join('、')}；可用参数：--part=N、--list、--fetch`); process.exit(2); }
 const [repo, file] = DOCS[name];
 const dir = path.join(HOME, repo);
 const git = (...a) => spawnSync('git', ['-C', dir, ...a], { encoding: 'utf8', timeout: 15000, maxBuffer: 1 << 24 });
@@ -69,5 +71,6 @@ const picked = keys.length ? sections.filter((s) => keys.some((k) => s.title.inc
 const missed = keys.filter((k) => !sections.some((s) => s.title.includes(k)));
 const body = picked.map((s) => s.body.join('\n')).join('\n');
 if (missed.length || !picked.length) { console.error(`[未读取] 没有匹配的章节：${missed.join('、')}`); outline(); process.exit(3); }
-if (body.length > MAX) { console.error(`[未读取] 共 ${body.length} 字符，超过单次上限，请从下列章节中选择后重试`); outline(); process.exit(3); }
-console.log(`[范围] ${keys.length ? picked.map((s) => s.title.replace(/^#+ /, '')).join('；') : '全文'}\n\n${body}\n[读取完毕]`);
+console.log(`[范围] ${keys.length ? picked.map((s) => s.title.replace(/^#+ /, '')).join('；') : '全文'}`);
+// 续读命令不带 --fetch，保证各段来自同一份快照
+process.exitCode = printPart(body, part, `node scripts/read-standard.mjs ${[name, ...keys.map((k) => (/\s/.test(k) ? `"${k}"` : k))].join(' ')}`);
